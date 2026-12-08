@@ -1,0 +1,11 @@
+{
+  "name": "Placeholder 80s TV",
+  "pictureLayer": "behindImage",
+  "screen": {
+    "height": 780,
+    "width": 1040,
+    "x": 600,
+    "y": 250
+  },
+  "screenCornerRadius": 70
+}

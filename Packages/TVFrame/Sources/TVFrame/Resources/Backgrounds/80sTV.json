@@ -1,0 +1,11 @@
+{
+  "name": "80s TV (Blender render)",
+  "pictureLayer": "behindImage",
+  "screen": {
+    "height": 607,
+    "width": 803,
+    "x": 713,
+    "y": 427
+  },
+  "screenCornerRadius": 70
+}
