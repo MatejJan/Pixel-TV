@@ -69,7 +69,10 @@ public struct ScreenAreaEditor: View {
             }
             HStack {
                 Text("Corner radius")
-                TextField("", value: $draft.screenCornerRadius, format: .number)
+                TextField("", value: Binding(
+                    get: { Double(draft.screenCornerRadius) },
+                    set: { draft.screenCornerRadius = CGFloat($0) }
+                ), format: .number)
                     .frame(width: 60)
                 Picker("Picture", selection: $draft.pictureLayer) {
                     Text("Behind image (transparent screen)").tag(TVBackground.PictureLayer.behindImage)

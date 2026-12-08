@@ -18,7 +18,7 @@ public final class TVBackgroundStore: ObservableObject {
         reload()
     }
 
-    public static var defaultFolderURL: URL {
+    nonisolated public static var defaultFolderURL: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return support.appendingPathComponent("Pixel TV/Backgrounds", isDirectory: true)
     }
