@@ -103,7 +103,10 @@ static float crt_edge(float2 uv, constant CRTUniforms& u) {
     float2 halfSize = float2(0.5 * aspect, 0.5);
     float2 q = abs(uv - 0.5) * float2(aspect, 1.0);
     float r = clamp(u.cornerRadius, 0.0, 1.0) * 0.5 * 0.5;
-    float d = length(max(q - (halfSize - r), float2(0.0))) - r;
+    // Rounded-box signed distance: negative inside, so a zero radius still
+    // gives a fully lit interior (not 0.5 from smoothstep at d == 0).
+    float2 e = q - (halfSize - r);
+    float d = length(max(e, float2(0.0))) + min(max(e.x, e.y), 0.0) - r;
     float px = 1.0 / max(u.viewportHeight, 1.0);
     return 1.0 - smoothstep(-px, px, d);
 }

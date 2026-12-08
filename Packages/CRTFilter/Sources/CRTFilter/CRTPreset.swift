@@ -35,7 +35,7 @@ public struct CRTPreset: Identifiable, Hashable, Sendable {
         p.scanlineStrength = 0.7
         p.beamWidthDark = 0.22
         p.beamWidthBright = 0.42
-        p.brightness = 1.25
+        p.brightness = 1.15
         return CRTPreset(id: "scanlines", name: "Scanlines only",
                          summary: "Flat screen with clean scanlines.", parameters: p)
     }()
@@ -55,7 +55,7 @@ public struct CRTPreset: Identifiable, Hashable, Sendable {
         p.cornerRadius = 0.08
         p.vignette = 0.1
         p.horizontalSoftness = 0.2
-        p.brightness = 1.35
+        p.brightness = 1.15
         return CRTPreset(id: "studio-monitor", name: "Studio monitor",
                          summary: "Sharp aperture-grille monitor, almost flat.", parameters: p)
     }()
@@ -77,7 +77,7 @@ public struct CRTPreset: Identifiable, Hashable, Sendable {
         p.overscan = 0.03
         p.horizontalSoftness = 0.7
         p.saturation = 1.1
-        p.brightness = 1.3
+        p.brightness = 1.15
         p.inputGamma = 2.4
         return CRTPreset(id: "living-room-tv", name: "80s living room TV",
                          summary: "Shadow-mask family TV with curved glass and soft glow.", parameters: p)
@@ -100,7 +100,7 @@ public struct CRTPreset: Identifiable, Hashable, Sendable {
         p.overscan = 0.05
         p.horizontalSoftness = 1.2
         p.saturation = 0.85
-        p.brightness = 1.25
+        p.brightness = 1.1
         p.inputGamma = 2.5
         return CRTPreset(id: "portable-tv", name: "Portable TV",
                          summary: "Small, very curved and soft bedroom portable.", parameters: p)
@@ -122,7 +122,7 @@ public struct CRTPreset: Identifiable, Hashable, Sendable {
         p.vignette = 0.2
         p.horizontalSoftness = 0.4
         p.saturation = 1.15
-        p.brightness = 1.5
+        p.brightness = 1.25
         return CRTPreset(id: "arcade", name: "Arcade cabinet",
                          summary: "Slot mask with deep scanlines and saturated colour.", parameters: p)
     }()
