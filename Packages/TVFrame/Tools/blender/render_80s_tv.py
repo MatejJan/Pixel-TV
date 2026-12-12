@@ -23,14 +23,20 @@ BLEND = argv[argv.index("--blend") + 1] if "--blend" in argv else None
 
 W, H = 2560, 1440
 
-# TV dimensions in metres (a ~20" set).
-CAB_W, CAB_H, CAB_D = 0.72, 0.52, 0.46
-CAB_Z = 0.08 + CAB_H / 2                      # cabinet centre height (sits on feet)
+# A late-70s/80s Yugoslav-style colour set, modelled on Matej's reference photo:
+# 67 x 44 x 40 cm, walnut-vinyl wrap on top and sides, black plastic front, big tube on
+# the left, and a narrow column on the right with push buttons above a speaker grille.
+CAB_W, CAB_H, CAB_D = 0.67, 0.44, 0.40
+CAB_Z = CAB_H / 2                             # cabinet centre height (sits on the sideboard)
 FRONT_Y = -CAB_D / 2                          # camera looks along +Y at the front face
-SCREEN_W, SCREEN_H = 0.40, 0.30               # 4:3 tube
-SCREEN_R = 0.03                               # tube corner radius
-SCREEN_X = -0.085                             # screen sits left, controls on the right
-PANEL_X = 0.255
+SCREEN_W, SCREEN_H = 0.432, 0.324             # 4:3 tube (about a 22" set)
+SCREEN_R = 0.045                              # tube corner radius
+SCREEN_X = -CAB_W / 2 + 0.035 + SCREEN_W / 2  # screen sits left
+COLUMN_W = 0.13
+PANEL_X = CAB_W / 2 - 0.03 - COLUMN_W / 2     # control column on the right
+APERTURE_W, APERTURE_H = SCREEN_W + 0.012, SCREEN_H + 0.012   # visible opening of the mask
+APERTURE_R = SCREEN_R + 0.006
+APERTURE_Y = FRONT_Y + 0.010                  # front face of the mask
 
 
 # ---------------------------------------------------------------- helpers
@@ -58,6 +64,7 @@ def wood_material(name, light, dark, scale=6.0):
     coord = nt.nodes.new("ShaderNodeTexCoord")
     mapping = nt.nodes.new("ShaderNodeMapping")
     mapping.inputs["Scale"].default_value = (1.0, 1.0, 14.0)
+    mapping.inputs["Rotation"].default_value = (math.radians(45), 0, 0)  # grain runs left-right on top and sides
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.inputs["Scale"].default_value = 3.0
     noise.inputs["Detail"].default_value = 6.0
@@ -148,67 +155,68 @@ def cylinder(name, radius, depth, location, mat, rotation=(math.pi / 2, 0, 0), v
 # ---------------------------------------------------------------- scene
 
 def build():
-    wood = wood_material("Walnut veneer", (0.30, 0.15, 0.06), (0.12, 0.05, 0.02))
-    side_wood = wood_material("Sideboard", (0.20, 0.10, 0.05), (0.07, 0.035, 0.02), scale=3.0)
-    plastic = material("Black plastic", (0.025, 0.024, 0.023), roughness=0.35)
-    plastic_grey = material("Grey plastic", (0.06, 0.058, 0.055), roughness=0.5)
-    chrome = material("Brushed trim", (0.75, 0.74, 0.70), roughness=0.25, metallic=1.0)
-    knob_mat = material("Knob", (0.55, 0.54, 0.50), roughness=0.3, metallic=0.6)
-    button_mat = material("Buttons", (0.45, 0.44, 0.40), roughness=0.4)
-    led = material("LED", (1.0, 0.05, 0.02), roughness=0.3)
-    led.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1.0, 0.05, 0.02, 1)
-    led.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 8.0
-    wall_mat = material("Wallpaper", (0.20, 0.14, 0.09), roughness=0.9)
+    wood = wood_material("Walnut vinyl", (0.30, 0.13, 0.05), (0.13, 0.05, 0.02))
+    side_wood = wood_material("Sideboard", (0.16, 0.08, 0.04), (0.06, 0.03, 0.015), scale=3.0)
+    plastic = material("Black plastic", (0.010, 0.010, 0.010), roughness=0.38)
+    plastic_matte = material("Matte black plastic", (0.014, 0.014, 0.013), roughness=0.7)
+    mesh_mat = material("Speaker cloth", (0.008, 0.008, 0.008), roughness=0.95)
+    button_mat = material("Buttons", (0.03, 0.03, 0.03), roughness=0.3)
+    window_mat = material("Channel window", (0.06, 0.02, 0.015), roughness=0.15)
+    wall_mat = material("Wallpaper", (0.11, 0.085, 0.06), roughness=0.9)
     tube = holdout_material()
 
-    # Cabinet with the front opening cut out.
-    cab = box("Cabinet", (CAB_W, CAB_D, CAB_H), (0, 0, CAB_Z), wood, bevel=0.018)
-    bpy.context.view_layer.objects.active = cab
+    # Wood-vinyl shell (top, sides, back), slightly shorter in depth than the front.
+    shell = box("Shell", (CAB_W, CAB_D - 0.03, CAB_H), (0, 0.015, CAB_Z), wood, bevel=0.012)
+    bpy.context.view_layer.objects.active = shell
     bpy.ops.object.modifier_apply(modifier="Bevel")
-    opening = rounded_rect_prism("Opening", CAB_W - 0.06, CAB_H - 0.06, 0.04, 0.02, (0, FRONT_Y, CAB_Z))
-    cut(cab, opening)
 
-    # Black front panel around the tube, inset into the cabinet.
-    front = rounded_rect_prism("Front", CAB_W - 0.06, CAB_H - 0.06, 0.02, 0.02, (0, FRONT_Y + 0.012, CAB_Z), plastic)
-    hole = rounded_rect_prism("TubeHole", SCREEN_W + 0.01, SCREEN_H + 0.01, 0.1, SCREEN_R + 0.005, (SCREEN_X, FRONT_Y, CAB_Z))
+    # Black plastic front with rounded edges, covering the whole face.
+    front = box("Front", (CAB_W + 0.004, 0.04, CAB_H + 0.004), (0, FRONT_Y + 0.02, CAB_Z), plastic, bevel=0.014)
+    bpy.context.view_layer.objects.active = front
+    bpy.ops.object.modifier_apply(modifier="Bevel")
+    # Opening in the front for the moulded mask around the tube.
+    hole = rounded_rect_prism("MaskHole", SCREEN_W + 0.04, SCREEN_H + 0.04, 0.2, SCREEN_R + 0.02, (SCREEN_X, FRONT_Y, CAB_Z))
     cut(front, hole)
 
-    # Bezel step and chrome trim ring around the tube.
-    bezel = rounded_rect_prism("Bezel", SCREEN_W + 0.06, SCREEN_H + 0.06, 0.012, SCREEN_R + 0.03, (SCREEN_X, FRONT_Y + 0.004, CAB_Z), plastic_grey)
-    hole = rounded_rect_prism("BezelHole", SCREEN_W + 0.01, SCREEN_H + 0.01, 0.1, SCREEN_R + 0.005, (SCREEN_X, FRONT_Y, CAB_Z))
-    cut(bezel, hole)
-    trim = rounded_rect_prism("Trim", SCREEN_W + 0.022, SCREEN_H + 0.022, 0.006, SCREEN_R + 0.011, (SCREEN_X, FRONT_Y - 0.003, CAB_Z), chrome)
-    hole = rounded_rect_prism("TrimHole", SCREEN_W + 0.01, SCREEN_H + 0.01, 0.1, SCREEN_R + 0.005, (SCREEN_X, FRONT_Y, CAB_Z))
-    cut(trim, hole)
+    # Recessed matte mask between the front and the tube; its opening is what you see of the tube.
+    rim = rounded_rect_prism("Mask", SCREEN_W + 0.05, SCREEN_H + 0.05, 0.03, SCREEN_R + 0.025, (SCREEN_X, FRONT_Y + 0.025, CAB_Z), plastic_matte)
+    hole = rounded_rect_prism("MaskOpening", APERTURE_W, APERTURE_H, 0.2, APERTURE_R, (SCREEN_X, FRONT_Y, CAB_Z))
+    cut(rim, hole)
 
-    # The tube: a flat rounded rectangle set back slightly, rendered as a holdout (transparent).
-    screen = rounded_rect_prism("Screen", SCREEN_W + 0.012, SCREEN_H + 0.012, 0.004, SCREEN_R + 0.006, (SCREEN_X, FRONT_Y + 0.012, CAB_Z), tube)
+    # The tube sits behind the mask and is a bit larger than the opening, rendered as a
+    # holdout (transparent) so the picture shows through.
+    screen = rounded_rect_prism("Screen", APERTURE_W + 0.02, APERTURE_H + 0.02, 0.004, APERTURE_R + 0.01, (SCREEN_X, FRONT_Y + 0.045, CAB_Z), tube)
     screen["pixel_tv_screen"] = True
 
-    # Control panel.
-    panel_top = CAB_Z + SCREEN_H / 2
-    box("LabelPlate", (0.11, 0.004, 0.022), (PANEL_X, FRONT_Y - 0.002, panel_top), chrome)
-    for i, dz in enumerate((0.07, 0.0)):
-        z = panel_top - 0.06 - i * 0.085
-        cylinder(f"KnobBase{i}", 0.032, 0.006, (PANEL_X, FRONT_Y - 0.003, z), plastic)
-        k = cylinder(f"Knob{i}", 0.024, 0.028, (PANEL_X, FRONT_Y - 0.016, z), knob_mat)
-        box(f"KnobMark{i}", (0.003, 0.002, 0.016), (PANEL_X, FRONT_Y - 0.031, z + 0.01), plastic)
-    for i in range(6):
-        x = PANEL_X - 0.035 + (i % 3) * 0.035
-        z = CAB_Z - 0.04 - (i // 3) * 0.03
-        box(f"Button{i}", (0.026, 0.01, 0.018), (x, FRONT_Y - 0.004, z), button_mat, bevel=0.002)
-    for i in range(8):
-        z = CAB_Z - 0.115 - i * 0.012
-        box(f"Grille{i}", (0.10, 0.004, 0.004), (PANEL_X, FRONT_Y - 0.001, z), plastic_grey, bevel=0.0015)
-    cylinder("LED", 0.004, 0.004, (PANEL_X - 0.045, FRONT_Y - 0.002, CAB_Z - CAB_H / 2 + 0.05), led, vertices=16)
+    # Thin groove separating the screen section from the control column.
+    groove_x = PANEL_X - COLUMN_W / 2 - 0.012
+    box("Groove", (0.003, 0.004, CAB_H - 0.03), (groove_x, FRONT_Y - 0.0005, CAB_Z), mesh_mat)
 
-    # Feet, sideboard and wall.
-    for x in (-CAB_W / 2 + 0.07, CAB_W / 2 - 0.07):
-        box("Foot", (0.08, 0.30, 0.08), (x, 0, 0.04), plastic, bevel=0.01)
+    # Control box at the top of the column: a recess with a row of small push buttons
+    # and a dark red channel window.
+    top = CAB_Z + CAB_H / 2 - 0.06
+    recess = box("ControlRecess", (COLUMN_W, 0.01, 0.06), (PANEL_X, FRONT_Y - 0.002, top), plastic_matte, bevel=0.004)
+    for i in range(5):
+        x = PANEL_X - 0.04 + i * 0.016
+        box(f"Button{i}", (0.009, 0.012, 0.02), (x, FRONT_Y - 0.007, top + 0.005), button_mat, bevel=0.0015)
+    box("ChannelWindow", (0.026, 0.004, 0.026), (PANEL_X + 0.047, FRONT_Y - 0.007, top + 0.002), window_mat, bevel=0.002)
+    box("PowerSwitch", (0.018, 0.012, 0.03), (PANEL_X - 0.058, FRONT_Y - 0.007, top), button_mat, bevel=0.002)
+
+    # Speaker grille filling the rest of the column, with the round speaker behind the cloth.
+    grille_h = CAB_H - 0.06 - 0.075
+    grille_z = CAB_Z - CAB_H / 2 + 0.03 + grille_h / 2
+    box("Grille", (COLUMN_W, 0.008, grille_h), (PANEL_X, FRONT_Y - 0.001, grille_z), mesh_mat, bevel=0.003)
+    for i in range(int(grille_h / 0.006)):
+        z = grille_z - grille_h / 2 + 0.004 + i * 0.006
+        box(f"GrilleLine{i}", (COLUMN_W - 0.008, 0.002, 0.0012), (PANEL_X, FRONT_Y - 0.0055, z), plastic_matte)
+    cylinder("SpeakerRing", 0.045, 0.003, (PANEL_X, FRONT_Y - 0.0068, grille_z - grille_h / 2 + 0.065), plastic_matte)
+    cylinder("SpeakerCone", 0.040, 0.0035, (PANEL_X, FRONT_Y - 0.0072, grille_z - grille_h / 2 + 0.065), mesh_mat)
+
+    # Sideboard and wall.
     box("Sideboard", (3.4, 0.9, 0.6), (0, 0.05, -0.30), side_wood, bevel=0.01)
-    box("Wall", (8, 0.05, 5), (0, 0.85, 1.2), wall_mat)
+    box("Wall", (8, 0.05, 5), (0, 0.6, 1.2), wall_mat)
 
-    # Lighting: warm key from the upper left, cool fill, a soft rim.
+    # Lighting: warm key from the upper left, a weak cool fill, a soft top light.
     def area(name, loc, rot, energy, color, size):
         bpy.ops.object.light_add(type="AREA", location=loc, rotation=rot)
         light = bpy.context.active_object
@@ -218,17 +226,18 @@ def build():
         light.data.size = size
         return light
 
-    area("Key", (-1.2, -1.6, 1.6), (math.radians(55), 0, math.radians(-35)), 260, (1.0, 0.86, 0.70), 1.2)
-    area("Fill", (1.6, -1.4, 0.8), (math.radians(70), 0, math.radians(50)), 90, (0.75, 0.85, 1.0), 1.5)
-    area("Top", (0, -0.2, 1.8), (0, 0, 0), 60, (1.0, 0.9, 0.8), 1.0)
+    area("Key", (-1.2, -1.5, 1.4), (math.radians(55), 0, math.radians(-38)), 110, (1.0, 0.85, 0.68), 1.0)
+    area("Fill", (1.5, -1.3, 0.7), (math.radians(72), 0, math.radians(50)), 25, (0.75, 0.85, 1.0), 1.5)
+    area("Top", (0, -0.3, 1.5), (0, 0, 0), 30, (1.0, 0.9, 0.8), 0.8)
 
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.02, 0.018, 0.016, 1)
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.01, 0.009, 0.008, 1)
 
-    # Camera straight on, a little above the tube centre, framing the TV with room around it.
-    bpy.ops.object.camera_add(location=(0.0, -2.05, CAB_Z + 0.06), rotation=(math.radians(88.3), 0, 0))
+    # Camera straight on (so the tube projects to an axis-aligned rectangle), a little
+    # above the tube centre, framing the TV with room around it.
+    bpy.ops.object.camera_add(location=(0.0, FRONT_Y - 1.70, CAB_Z + 0.05), rotation=(math.radians(88.3), 0, 0))
     cam = bpy.context.active_object
     cam.data.lens = 50
     cam.data.sensor_width = 36
@@ -261,25 +270,21 @@ def configure_render():
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.image_settings.compression = 90
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.look = "AgX - Punchy"
 
 
 def screen_rect(screen, cam):
-    """Pixel rect (top-left origin) covering the tube's front face as seen by the camera."""
+    """Pixel rect (top-left origin) of the mask opening, which is the visible part of the tube."""
     scene = bpy.context.scene
-    deps = bpy.context.evaluated_depsgraph_get()
-    mesh = screen.evaluated_get(deps).data
-    front_y = min((screen.matrix_world @ v.co).y for v in mesh.vertices)
     pts = []
-    for v in mesh.vertices:
-        world = screen.matrix_world @ v.co
-        if abs(world.y - front_y) < 1e-4:
-            p = world_to_camera_view(scene, cam, world)
+    for dx in (-APERTURE_W / 2, APERTURE_W / 2):
+        for dz in (-APERTURE_H / 2, APERTURE_H / 2):
+            p = world_to_camera_view(scene, cam, Vector((SCREEN_X + dx, APERTURE_Y, CAB_Z + dz)))
             pts.append((p.x * W, (1 - p.y) * H))
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    x0, y0, x1, y1 = math.floor(min(xs)), math.floor(min(ys)), math.ceil(max(xs)), math.ceil(max(ys))
-    px_per_m = (x1 - x0) / (SCREEN_W + 0.012)
-    return dict(x=x0, y=y0, width=x1 - x0, height=y1 - y0), round((SCREEN_R + 0.006) * px_per_m)
+    x0, y0, x1, y1 = round(min(xs)), round(min(ys)), round(max(xs)), round(max(ys))
+    px_per_m = (x1 - x0) / APERTURE_W
+    return dict(x=x0, y=y0, width=x1 - x0, height=y1 - y0), round(APERTURE_R * px_per_m)
 
 
 def main():
@@ -293,7 +298,7 @@ def main():
     bpy.ops.render.render(write_still=True)
     with open(OUT + ".json", "w") as f:
         json.dump({
-            "name": "80s TV (Blender render)",
+            "name": "Yugoslav 80s TV (Blender render)",
             "screen": rect,
             "screenCornerRadius": radius,
             "pictureLayer": "behindImage",
