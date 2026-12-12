@@ -13,7 +13,7 @@ public enum TVBackgroundScaling: String, CaseIterable, Codable, Identifiable {
 
 /// How the picture sits inside the TV's screen area.
 public enum TVPictureFit: String, CaseIterable, Codable, Identifiable {
-    /// Keep the picture's aspect (4:3 for the Spectrum Next), centred in the screen area.
+    /// Keep the picture's aspect (4:3 for the Spectrum Next), centered in the screen area.
     case keepAspect
     /// Stretch the picture to cover the screen area exactly.
     case stretchToScreen
@@ -56,7 +56,7 @@ public struct TVFrameLayout: Equatable {
             : screenFrame
     }
 
-    /// Largest rect of the given aspect (width / height) that fits inside `rect`, centred.
+    /// Largest rect of the given aspect (width / height) that fits inside `rect`, centered.
     public static func aspectFit(_ aspect: CGFloat, in rect: CGRect) -> CGRect {
         guard aspect > 0, rect.width > 0, rect.height > 0 else { return rect }
         var size = CGSize(width: rect.width, height: rect.width / aspect)
@@ -66,7 +66,7 @@ public struct TVFrameLayout: Equatable {
         return CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height)
     }
 
-    /// Smallest rect of the given aspect that covers `rect`, centred.
+    /// Smallest rect of the given aspect that covers `rect`, centered.
     public static func aspectFill(_ aspect: CGFloat, in rect: CGRect) -> CGRect {
         guard aspect > 0, rect.width > 0, rect.height > 0 else { return rect }
         var size = CGSize(width: rect.width, height: rect.width / aspect)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Draws `picture` inside the screen of a TV background image.
 ///
-/// With `background == nil` the picture is just centred on black at `pictureAspect`,
+/// With `background == nil` the picture is just centered on black at `pictureAspect`,
 /// so the same view can be used whether the TV frame is on or off.
 public struct TVFrameView<Picture: View>: View {
     private let background: TVBackground?

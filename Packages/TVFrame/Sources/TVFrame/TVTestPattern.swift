@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Colour bars with a grid and circle, used to check placement and aspect without a
+/// Color bars with a grid and circle, used to check placement and aspect without a
 /// capture card. The circle should look round when the 4:3 aspect is correct.
 public struct TVTestPattern: View {
     public init() {}

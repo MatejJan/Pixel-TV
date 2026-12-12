@@ -23,11 +23,11 @@ BLEND = argv[argv.index("--blend") + 1] if "--blend" in argv else None
 
 W, H = 2560, 1440
 
-# A late-70s/80s Yugoslav-style colour set, modelled on Matej's reference photo:
+# A late-70s/80s Yugoslav-style color set, modelled on Matej's reference photo:
 # 67 x 44 x 40 cm, walnut-vinyl wrap on top and sides, black plastic front, big tube on
 # the left, and a narrow column on the right with push buttons above a speaker grille.
 CAB_W, CAB_H, CAB_D = 0.67, 0.44, 0.40
-CAB_Z = CAB_H / 2                             # cabinet centre height (sits on the sideboard)
+CAB_Z = CAB_H / 2                             # cabinet center height (sits on the sideboard)
 FRONT_Y = -CAB_D / 2                          # camera looks along +Y at the front face
 SCREEN_W, SCREEN_H = 0.432, 0.324             # 4:3 tube (about a 22" set)
 SCREEN_R = 0.0195                             # tube corner radius (visible opening ~2.5 cm)
@@ -151,7 +151,7 @@ def cylinder(name, radius, depth, location, mat, rotation=(math.pi / 2, 0, 0), v
 # ---------------------------------------------------------------- scene
 
 def build():
-    wood = material("Walnut vinyl (flat)", (0.11, 0.04, 0.017), roughness=0.45)  # single colour, no grain
+    wood = material("Walnut vinyl (flat)", (0.11, 0.04, 0.017), roughness=0.45)  # single color, no grain
     desk_mat = material("Desk", (0.035, 0.035, 0.035), roughness=0.6)
     plastic = material("Black plastic", (0.0045, 0.0045, 0.0045), roughness=0.32)
     plastic_matte = material("Matte black plastic", (0.006, 0.006, 0.0055), roughness=0.6)
@@ -185,7 +185,7 @@ def build():
 
     # The tube is a holdout (transparent) so the picture shows through. It sits just
     # behind the mask's front face and is larger than the opening: set deeper, the walls
-    # of the opening would hide its edges from the raised, off-centre camera and the
+    # of the opening would hide its edges from the raised, off-center camera and the
     # hole would come out smaller than the rect in the JSON.
     screen = rounded_rect_prism("Screen", APERTURE_W + 0.02, APERTURE_H + 0.02, 0.004, APERTURE_R + 0.01, (SCREEN_X, APERTURE_Y + 0.004, CAB_Z), tube)
     screen["pixel_tv_screen"] = True
@@ -263,7 +263,7 @@ def build():
     key.rotation_euler = (Vector((0, FRONT_Y, CAB_Z)) - key.location).to_track_quat("-Z", "Y").to_euler()
     key.data.spread = math.radians(25)
     # A soft glow hidden behind the set lifts the wall around it, so the pool reads as a
-    # gradient from dark grey near the TV to near black at the frame edges.
+    # gradient from dark gray near the TV to near black at the frame edges.
     glow = area("Glow", (0, 0.25, 0.22), (math.radians(90), 0, 0), 5, (1.0, 0.96, 0.9), 1.0)
     glow.data.shape = "DISK"
 

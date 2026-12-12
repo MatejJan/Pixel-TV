@@ -108,7 +108,7 @@ def main(out):
     hole_mask = Image.new("L", img.size, 0)
     ImageDraw.Draw(hole_mask).rounded_rectangle(hole, radius=s(SCREEN_RADIUS), fill=255)
 
-    # Inner shadow: a dark band just inside the hole, fading toward the centre.
+    # Inner shadow: a dark band just inside the hole, fading toward the center.
     band = Image.new("L", img.size, 0)
     ImageDraw.Draw(band).rounded_rectangle(hole, radius=s(SCREEN_RADIUS), fill=255)
     inner = Image.new("L", img.size, 0)

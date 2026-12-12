@@ -105,7 +105,7 @@ public struct TVBackground: Identifiable {
         self.pictureLayer = descriptor?.pictureLayer ?? .aboveImage
     }
 
-    /// A starting guess for an image with no stored screen: a centred 4:3 area covering
+    /// A starting guess for an image with no stored screen: a centered 4:3 area covering
     /// half the image height. Meant to be adjusted in the screen area editor.
     public static func defaultScreenRect(for pixelSize: CGSize) -> CGRect {
         let height = pixelSize.height * 0.5
