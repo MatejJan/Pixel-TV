@@ -57,39 +57,6 @@ def material(name, color=(0.5, 0.5, 0.5), roughness=0.5, metallic=0.0):
     return mat
 
 
-def wood_material(name, light, dark, scale=6.0):
-    mat = bpy.data.materials.new(name)
-    mat.use_nodes = True
-    nt = mat.node_tree
-    bsdf = nt.nodes["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 0.45
-    coord = nt.nodes.new("ShaderNodeTexCoord")
-    mapping = nt.nodes.new("ShaderNodeMapping")
-    mapping.inputs["Scale"].default_value = (1.0, 1.0, 14.0)
-    mapping.inputs["Rotation"].default_value = (math.radians(45), 0, 0)  # grain runs left-right on top and sides
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 3.0
-    noise.inputs["Detail"].default_value = 6.0
-    wave = nt.nodes.new("ShaderNodeTexWave")
-    wave.wave_type = "BANDS"
-    wave.bands_direction = "Z"
-    wave.inputs["Scale"].default_value = scale
-    wave.inputs["Distortion"].default_value = 6.0
-    wave.inputs["Detail"].default_value = 3.0
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (*dark, 1)
-    ramp.color_ramp.elements[1].color = (*light, 1)
-    nt.links.new(coord.outputs["Object"], mapping.inputs["Vector"])
-    nt.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
-    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.08
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return mat
-
-
 def perforated_material(name, pitch=0.0025):
     """Black plastic with a fine grid of round holes, like the speaker grille on the set."""
     mat = bpy.data.materials.new(name)
@@ -279,17 +246,26 @@ def build():
     # Dim room: one soft spot above and in front of the TV makes a pool of light on the
     # desk and wall that falls off to near black toward the edges of the frame, plus a
     # very weak fill so the black front still shows its shape.
-    bpy.ops.object.light_add(type="SPOT", location=(0, -1.1, 1.5))
+    bpy.ops.object.light_add(type="SPOT", location=(0, -0.8, 2.2))
     spot = bpy.context.active_object
     spot.name = "Pool"
-    spot.data.energy = 120
-    spot.data.color = (1.0, 0.92, 0.82)
-    spot.data.spot_size = math.radians(70)
+    spot.data.energy = 300
+    spot.data.color = (1.0, 0.96, 0.9)
+    spot.data.spot_size = math.radians(62)
     spot.data.spot_blend = 1.0
     spot.data.shadow_soft_size = 0.4
-    direction = Vector((0, 0.1, CAB_Z)) - spot.location
+    direction = Vector((0, 0.3, 0.2)) - spot.location
     spot.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-    area("Fill", (1.2, -1.5, 0.6), (math.radians(75), 0, math.radians(40)), 6, (0.8, 0.85, 1.0), 1.5)
+    area("Fill", (1.2, -1.5, 0.6), (math.radians(75), 0, math.radians(40)), 7, (0.8, 0.85, 1.0), 1.5)
+    # A narrow soft light from the upper left aimed only at the set, so its black front
+    # keeps its shape without lifting the room.
+    key = area("Key", (-0.5, -1.6, 0.9), (0, 0, 0), 0.6, (1.0, 0.95, 0.88), 0.6)
+    key.rotation_euler = (Vector((0, FRONT_Y, CAB_Z)) - key.location).to_track_quat("-Z", "Y").to_euler()
+    key.data.spread = math.radians(25)
+    # A soft glow hidden behind the set lifts the wall around it, so the pool reads as a
+    # gradient from dark grey near the TV to near black at the frame edges.
+    glow = area("Glow", (0, 0.25, 0.22), (math.radians(90), 0, 0), 5, (1.0, 0.96, 0.9), 1.0)
+    glow.data.shape = "DISK"
 
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
