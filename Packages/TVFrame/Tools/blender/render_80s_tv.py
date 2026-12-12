@@ -30,7 +30,7 @@ CAB_W, CAB_H, CAB_D = 0.67, 0.44, 0.40
 CAB_Z = CAB_H / 2                             # cabinet centre height (sits on the sideboard)
 FRONT_Y = -CAB_D / 2                          # camera looks along +Y at the front face
 SCREEN_W, SCREEN_H = 0.432, 0.324             # 4:3 tube (about a 22" set)
-SCREEN_R = 0.045                              # tube corner radius
+SCREEN_R = 0.0195                             # tube corner radius (visible opening ~2.5 cm)
 SCREEN_X = -CAB_W / 2 + 0.035 + SCREEN_W / 2  # screen sits left
 COLUMN_W = 0.13
 PANEL_X = CAB_W / 2 - 0.03 - COLUMN_W / 2     # control column on the right
@@ -184,14 +184,14 @@ def cylinder(name, radius, depth, location, mat, rotation=(math.pi / 2, 0, 0), v
 # ---------------------------------------------------------------- scene
 
 def build():
-    wood = wood_material("Walnut vinyl", (0.20, 0.075, 0.032), (0.075, 0.024, 0.010))
-    side_wood = wood_material("Sideboard", (0.16, 0.08, 0.04), (0.06, 0.03, 0.015), scale=3.0)
+    wood = material("Walnut vinyl (flat)", (0.11, 0.04, 0.017), roughness=0.45)  # single colour, no grain
+    desk_mat = material("Desk", (0.035, 0.035, 0.035), roughness=0.6)
     plastic = material("Black plastic", (0.0045, 0.0045, 0.0045), roughness=0.32)
     plastic_matte = material("Matte black plastic", (0.006, 0.006, 0.0055), roughness=0.6)
     mesh_mat = perforated_material("Speaker mesh")
     button_mat = material("Buttons", (0.02, 0.02, 0.02), roughness=0.3)
     window_mat = material("Channel window", (0.022, 0.008, 0.007), roughness=0.1)
-    wall_mat = material("Wallpaper", (0.11, 0.085, 0.06), roughness=0.9)
+    wall_mat = material("Wall", (0.035, 0.035, 0.035), roughness=0.9)
     tube = holdout_material()
 
     # Wood-vinyl shell wrapping top, sides and bottom. Its front is open: a cavity the
@@ -263,7 +263,7 @@ def build():
     bpy.ops.object.select_all(action="DESELECT")
 
     # Sideboard and wall.
-    box("Sideboard", (3.4, 0.9, 0.6), (0, 0.05, -0.30), side_wood, bevel=0.01)
+    box("Desk", (6, 2.0, 0.6), (0, -0.3, -0.30), desk_mat)
     box("Wall", (8, 0.05, 5), (0, 0.6, 1.2), wall_mat)
 
     # Lighting: warm key from the upper left, a weak cool fill, a soft top light.
@@ -276,14 +276,25 @@ def build():
         light.data.size = size
         return light
 
-    area("Key", (-1.2, -1.5, 1.4), (math.radians(55), 0, math.radians(-38)), 110, (1.0, 0.85, 0.68), 1.0)
-    area("Fill", (1.5, -1.3, 0.7), (math.radians(72), 0, math.radians(50)), 25, (0.75, 0.85, 1.0), 1.5)
-    area("Top", (0, -0.3, 1.5), (0, 0, 0), 30, (1.0, 0.9, 0.8), 0.8)
+    # Dim room: one soft spot above and in front of the TV makes a pool of light on the
+    # desk and wall that falls off to near black toward the edges of the frame, plus a
+    # very weak fill so the black front still shows its shape.
+    bpy.ops.object.light_add(type="SPOT", location=(0, -1.1, 1.5))
+    spot = bpy.context.active_object
+    spot.name = "Pool"
+    spot.data.energy = 120
+    spot.data.color = (1.0, 0.92, 0.82)
+    spot.data.spot_size = math.radians(70)
+    spot.data.spot_blend = 1.0
+    spot.data.shadow_soft_size = 0.4
+    direction = Vector((0, 0.1, CAB_Z)) - spot.location
+    spot.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    area("Fill", (1.2, -1.5, 0.6), (math.radians(75), 0, math.radians(40)), 6, (0.8, 0.85, 1.0), 1.5)
 
     world = bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.01, 0.009, 0.008, 1)
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.0, 0.0, 0.0, 1)
 
     # Camera exactly level and square to the front, so the tube projects to an
     # axis-aligned rectangle. It sits a little above the cabinet so a sliver of the wood
