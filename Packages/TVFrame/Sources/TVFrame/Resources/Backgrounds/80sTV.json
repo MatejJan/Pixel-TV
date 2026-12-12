@@ -1,0 +1,11 @@
+{
+  "name": "Yugoslav 80s TV (Blender render)",
+  "pictureLayer": "behindImage",
+  "screen": {
+    "height": 698,
+    "width": 923,
+    "x": 644,
+    "y": 430
+  },
+  "screenCornerRadius": 53
+}
