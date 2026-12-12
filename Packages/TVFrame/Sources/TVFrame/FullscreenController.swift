@@ -123,7 +123,7 @@ public struct TVFrameCommands: Commands {
     }
 
     public var body: some Commands {
-        CommandGroup(replacing: .toolbar) {
+        CommandGroup(after: .toolbar) {
             Button(controller.isFullscreen ? "Exit Full Screen" : "Full Screen on Chosen Display") {
                 controller.toggle(on: settings.fullscreenDisplayName)
             }

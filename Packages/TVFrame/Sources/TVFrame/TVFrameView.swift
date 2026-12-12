@@ -38,7 +38,6 @@ public struct TVFrameView<Picture: View>: View {
             }
         }
         .clipped()
-        .ignoresSafeArea()
     }
 
     @ViewBuilder
