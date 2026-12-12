@@ -37,6 +37,8 @@ PANEL_X = CAB_W / 2 - 0.03 - COLUMN_W / 2     # control column on the right
 APERTURE_W, APERTURE_H = SCREEN_W + 0.012, SCREEN_H + 0.012   # visible opening of the mask
 APERTURE_R = SCREEN_R + 0.006
 APERTURE_Y = FRONT_Y + 0.010                  # front face of the mask
+LIP = 0.012                                   # wood edge visible around the black front
+FACE_Y = FRONT_Y + 0.003                      # black front sits a few mm inside the wood
 
 
 # ---------------------------------------------------------------- helpers
@@ -84,6 +86,33 @@ def wood_material(name, light, dark, scale=6.0):
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.08
     nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def perforated_material(name, pitch=0.0025):
+    """Black plastic with a fine grid of round holes, like the speaker grille on the set."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 0.6
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.feature = "F1"
+    vor.inputs["Scale"].default_value = 1.0 / pitch
+    vor.inputs["Randomness"].default_value = 0.0
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    ramp.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1)
+    ramp.color_ramp.elements[1].position = 0.32
+    ramp.color_ramp.elements[1].color = (0.009, 0.009, 0.009, 1)
+    nt.links.new(coord.outputs["Object"], vor.inputs["Vector"])
+    nt.links.new(vor.outputs["Distance"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.4
+    nt.links.new(ramp.outputs["Color"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
@@ -155,23 +184,27 @@ def cylinder(name, radius, depth, location, mat, rotation=(math.pi / 2, 0, 0), v
 # ---------------------------------------------------------------- scene
 
 def build():
-    wood = wood_material("Walnut vinyl", (0.30, 0.13, 0.05), (0.13, 0.05, 0.02))
+    wood = wood_material("Walnut vinyl", (0.20, 0.075, 0.032), (0.075, 0.024, 0.010))
     side_wood = wood_material("Sideboard", (0.16, 0.08, 0.04), (0.06, 0.03, 0.015), scale=3.0)
-    plastic = material("Black plastic", (0.010, 0.010, 0.010), roughness=0.38)
-    plastic_matte = material("Matte black plastic", (0.014, 0.014, 0.013), roughness=0.7)
-    mesh_mat = material("Speaker cloth", (0.008, 0.008, 0.008), roughness=0.95)
-    button_mat = material("Buttons", (0.03, 0.03, 0.03), roughness=0.3)
-    window_mat = material("Channel window", (0.06, 0.02, 0.015), roughness=0.15)
+    plastic = material("Black plastic", (0.0045, 0.0045, 0.0045), roughness=0.32)
+    plastic_matte = material("Matte black plastic", (0.006, 0.006, 0.0055), roughness=0.6)
+    mesh_mat = perforated_material("Speaker mesh")
+    button_mat = material("Buttons", (0.02, 0.02, 0.02), roughness=0.3)
+    window_mat = material("Channel window", (0.022, 0.008, 0.007), roughness=0.1)
     wall_mat = material("Wallpaper", (0.11, 0.085, 0.06), roughness=0.9)
     tube = holdout_material()
 
-    # Wood-vinyl shell (top, sides, back), slightly shorter in depth than the front.
-    shell = box("Shell", (CAB_W, CAB_D - 0.03, CAB_H), (0, 0.015, CAB_Z), wood, bevel=0.012)
+    # Wood-vinyl shell wrapping top, sides and bottom. Its front is open: a cavity the
+    # black front sits in, deep enough for the mask and the tube behind it, with a thin
+    # wood lip left around the black front as on the reference set.
+    shell = box("Shell", (CAB_W, CAB_D, CAB_H), (0, 0, CAB_Z), wood, bevel=0.012)
     bpy.context.view_layer.objects.active = shell
     bpy.ops.object.modifier_apply(modifier="Bevel")
+    cavity = box("Cavity", (CAB_W - 2 * LIP, 0.24, CAB_H - 2 * LIP), (0, FRONT_Y, CAB_Z), wood)
+    cut(shell, cavity)
 
-    # Black plastic front with rounded edges, covering the whole face.
-    front = box("Front", (CAB_W + 0.004, 0.04, CAB_H + 0.004), (0, FRONT_Y + 0.02, CAB_Z), plastic, bevel=0.014)
+    # Black plastic front with rounded edges, set a few mm back inside the wood lip.
+    front = box("Front", (CAB_W - 2 * LIP, 0.04, CAB_H - 2 * LIP), (0, FACE_Y + 0.02, CAB_Z), plastic, bevel=0.008)
     bpy.context.view_layer.objects.active = front
     bpy.ops.object.modifier_apply(modifier="Bevel")
     # Opening in the front for the moulded mask around the tube.
@@ -183,34 +216,51 @@ def build():
     hole = rounded_rect_prism("MaskOpening", APERTURE_W, APERTURE_H, 0.2, APERTURE_R, (SCREEN_X, FRONT_Y, CAB_Z))
     cut(rim, hole)
 
-    # The tube sits behind the mask and is a bit larger than the opening, rendered as a
-    # holdout (transparent) so the picture shows through.
-    screen = rounded_rect_prism("Screen", APERTURE_W + 0.02, APERTURE_H + 0.02, 0.004, APERTURE_R + 0.01, (SCREEN_X, FRONT_Y + 0.045, CAB_Z), tube)
+    # The tube is a holdout (transparent) so the picture shows through. It sits just
+    # behind the mask's front face and is larger than the opening: set deeper, the walls
+    # of the opening would hide its edges from the raised, off-centre camera and the
+    # hole would come out smaller than the rect in the JSON.
+    screen = rounded_rect_prism("Screen", APERTURE_W + 0.02, APERTURE_H + 0.02, 0.004, APERTURE_R + 0.01, (SCREEN_X, APERTURE_Y + 0.004, CAB_Z), tube)
     screen["pixel_tv_screen"] = True
 
     # Thin groove separating the screen section from the control column.
-    groove_x = PANEL_X - COLUMN_W / 2 - 0.012
-    box("Groove", (0.003, 0.004, CAB_H - 0.03), (groove_x, FRONT_Y - 0.0005, CAB_Z), mesh_mat)
+    groove_x = PANEL_X - COLUMN_W / 2 - 0.014
+    cut(front, box("GrooveCut", (0.003, 0.006, CAB_H - 2 * LIP - 0.03), (groove_x, FACE_Y, CAB_Z), plastic))
 
-    # Control box at the top of the column: a recess with a row of small push buttons
-    # and a dark red channel window.
-    top = CAB_Z + CAB_H / 2 - 0.06
-    recess = box("ControlRecess", (COLUMN_W, 0.01, 0.06), (PANEL_X, FRONT_Y - 0.002, top), plastic_matte, bevel=0.004)
-    for i in range(5):
-        x = PANEL_X - 0.04 + i * 0.016
-        box(f"Button{i}", (0.009, 0.012, 0.02), (x, FRONT_Y - 0.007, top + 0.005), button_mat, bevel=0.0015)
-    box("ChannelWindow", (0.026, 0.004, 0.026), (PANEL_X + 0.047, FRONT_Y - 0.007, top + 0.002), window_mat, bevel=0.002)
-    box("PowerSwitch", (0.018, 0.012, 0.03), (PANEL_X - 0.058, FRONT_Y - 0.007, top), button_mat, bevel=0.002)
+    # Control box at the top of the column, recessed into the front: a slide switch on
+    # the left, four small push buttons and a dark channel window on the right.
+    ctrl_h = 0.062
+    ctrl_z = CAB_Z + CAB_H / 2 - LIP - 0.028 - ctrl_h / 2
+    cut(front, rounded_rect_prism("ControlCut", COLUMN_W, ctrl_h, 0.016, 0.004, (PANEL_X, FACE_Y, ctrl_z)))
+    back_y = FACE_Y + 0.008
+    box("ControlPlate", (COLUMN_W, 0.004, ctrl_h), (PANEL_X, back_y + 0.001, ctrl_z), plastic_matte)
+    box("PowerSlot", (0.022, 0.004, 0.034), (PANEL_X - 0.044, back_y - 0.001, ctrl_z), mesh_mat, bevel=0.002)
+    box("PowerSwitch", (0.010, 0.008, 0.016), (PANEL_X - 0.044, back_y - 0.003, ctrl_z + 0.006), button_mat, bevel=0.0015)
+    for i in range(4):
+        box(f"Button{i}", (0.008, 0.008, 0.012), (PANEL_X - 0.019 + i * 0.013, back_y - 0.003, ctrl_z + 0.004), button_mat, bevel=0.0015)
+    box("ChannelWindow", (0.026, 0.004, 0.036), (PANEL_X + 0.044, back_y - 0.001, ctrl_z), window_mat, bevel=0.002)
 
-    # Speaker grille filling the rest of the column, with the round speaker behind the cloth.
-    grille_h = CAB_H - 0.06 - 0.075
-    grille_z = CAB_Z - CAB_H / 2 + 0.03 + grille_h / 2
-    box("Grille", (COLUMN_W, 0.008, grille_h), (PANEL_X, FRONT_Y - 0.001, grille_z), mesh_mat, bevel=0.003)
-    for i in range(int(grille_h / 0.006)):
-        z = grille_z - grille_h / 2 + 0.004 + i * 0.006
-        box(f"GrilleLine{i}", (COLUMN_W - 0.008, 0.002, 0.0012), (PANEL_X, FRONT_Y - 0.0055, z), plastic_matte)
-    cylinder("SpeakerRing", 0.045, 0.003, (PANEL_X, FRONT_Y - 0.0068, grille_z - grille_h / 2 + 0.065), plastic_matte)
-    cylinder("SpeakerCone", 0.040, 0.0035, (PANEL_X, FRONT_Y - 0.0072, grille_z - grille_h / 2 + 0.065), mesh_mat)
+    # Tall perforated speaker grille below it, recessed, with the round speaker showing
+    # faintly through the mesh near the bottom.
+    grille_top = ctrl_z - ctrl_h / 2 - 0.014
+    grille_bottom = CAB_Z - CAB_H / 2 + LIP + 0.022
+    grille_h = grille_top - grille_bottom
+    grille_z = (grille_top + grille_bottom) / 2
+    cut(front, rounded_rect_prism("GrilleCut", COLUMN_W, grille_h, 0.016, 0.004, (PANEL_X, FACE_Y, grille_z)))
+    box("Grille", (COLUMN_W, 0.004, grille_h), (PANEL_X, back_y + 0.001, grille_z), mesh_mat)
+    speaker_z = grille_bottom + 0.062
+    cylinder("SpeakerRing", 0.047, 0.003, (PANEL_X, back_y - 0.0005, speaker_z), mesh_mat, vertices=96)
+    cylinder("SpeakerCone", 0.043, 0.003, (PANEL_X, back_y - 0.0003, speaker_z), mesh_mat, vertices=96)
+
+    # Smooth only across gentle angles, so bevels stay round while the flat faces left
+    # by the boolean cuts and the cylinder caps keep crisp normals.
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in bpy.context.scene.objects:
+        if obj.type == "MESH":
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
+    bpy.ops.object.select_all(action="DESELECT")
 
     # Sideboard and wall.
     box("Sideboard", (3.4, 0.9, 0.6), (0, 0.05, -0.30), side_wood, bevel=0.01)
@@ -235,12 +285,16 @@ def build():
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.01, 0.009, 0.008, 1)
 
-    # Camera straight on (so the tube projects to an axis-aligned rectangle), a little
-    # above the tube centre, framing the TV with room around it.
-    bpy.ops.object.camera_add(location=(0.0, FRONT_Y - 1.70, CAB_Z + 0.05), rotation=(math.radians(88.3), 0, 0))
+    # Camera exactly level and square to the front, so the tube projects to an
+    # axis-aligned rectangle. It sits a little above the cabinet so a sliver of the wood
+    # top shows, and a vertical lens shift (not a tilt) frames the TV.
+    cam_dist, cam_z, aim_z = 1.70, CAB_H + 0.08, CAB_Z + 0.03
+    bpy.ops.object.camera_add(location=(0.0, FRONT_Y - cam_dist, cam_z), rotation=(math.radians(90), 0, 0))
     cam = bpy.context.active_object
     cam.data.lens = 50
     cam.data.sensor_width = 36
+    cam.data.sensor_fit = "HORIZONTAL"
+    cam.data.shift_y = (aim_z - cam_z) / (cam_dist * cam.data.sensor_width / cam.data.lens)
     bpy.context.scene.camera = cam
     return screen, cam
 
